@@ -31,7 +31,7 @@
   /* Typography */
   --body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
   --latin: "Quicksand", "Zen Kaku Gothic New", system-ui, sans-serif;
-  --hand: "Yomogi", "Zen Kaku Gothic New", cursive;
+  --hand: "Yomogi", "Patrick Hand", "Zen Kaku Gothic New", cursive;
 
   /* Irregular wobbly sketchbook radii */
   --sketch-radius-card: 22px 15px 24px 17px / 16px 23px 15px 22px;
@@ -49,6 +49,70 @@
   --sketch-shadow-pop: 4px 5px 0 rgba(34, 36, 74, 0.18);
 
   color-scheme: light;
+}
+
+html[lang="en"] {
+  --body: "Quicksand", "Zen Kaku Gothic New", system-ui, sans-serif;
+  --hand: "Patrick Hand", "Yomogi", "Quicksand", cursive;
+}
+
+html[lang="en"] .header-title-wrap h1 {
+  word-break: normal;
+  font-size: clamp(1.36rem, 2.9vw, 1.92rem);
+}
+
+html[lang="en"] .toolbar-hint,
+html[lang="en"] .drop-title,
+html[lang="en"] .bands-label,
+html[lang="en"] .tips-banner-title,
+html[lang="en"] .canvas-guide,
+html[lang="en"] .idle-joke-setup,
+html[lang="en"] .idle-joke-punch,
+html[lang="en"] .chip-role {
+  letter-spacing: 0.015em;
+}
+
+html[lang="en"] .idle-joke-setup {
+  font-size: 0.96rem;
+}
+
+html[lang="en"] .idle-joke-punch {
+  font-size: 1rem;
+}
+
+html[lang="en"] .drop-title {
+  font-size: 1.38rem;
+}
+
+html[lang="en"] .bands-label,
+html[lang="en"] .tips-banner-title {
+  font-size: 1.08rem;
+}
+
+html[lang="en"] .toolbar-hint {
+  font-size: 0.98rem;
+}
+
+html[lang="en"] .chip-role {
+  font-size: 0.84rem;
+}
+
+html[lang="en"] .band-chip-btn {
+  padding: 8px 7px 7px;
+}
+
+html[lang="en"] .chip-color-row {
+  gap: 4px;
+}
+
+html[lang="en"] .color-swatch {
+  width: 17px;
+  height: 17px;
+}
+
+html[lang="en"] .chip-name {
+  font-size: 0.84rem;
+  white-space: nowrap;
 }
 
 *,
@@ -271,6 +335,54 @@ html.intro .card {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  background: var(--paper-card);
+  border: 2px solid var(--stroke);
+  border-radius: var(--sketch-radius-pill);
+  box-shadow: var(--sketch-shadow-sm);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: none;
+  background: transparent;
+  font-family: var(--latin);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.lang-btn + .lang-btn {
+  border-left: 1.5px solid var(--stroke-soft);
+}
+
+.lang-btn.active {
+  background: var(--ink);
+  color: var(--paper-card);
+}
+
+.lang-btn:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lang-btn:not(.active):hover {
+    background: var(--leaf-soft);
+    color: var(--ink);
+  }
 }
 
 .github-star-btn {
@@ -1490,7 +1602,7 @@ html.canvas-interacting .mascot-sparkle-2 {
   }
 
   .workspace {
-    grid-template-columns: minmax(0, 1.15fr) minmax(370px, 0.95fr);
+    grid-template-columns: minmax(0, 1.12fr) minmax(400px, 0.98fr);
     gap: 24px;
   }
 
@@ -1530,6 +1642,29 @@ html.canvas-interacting .mascot-sparkle-2 {
   .header-actions {
     width: 100%;
     justify-content: flex-start;
+  }
+}
+
+@media (max-width: 440px) {
+  .header-actions {
+    gap: 6px;
+  }
+
+  .header-actions .sketch-btn {
+    padding: 0 10px;
+    gap: 5px;
+    font-size: 0.82rem;
+  }
+
+  .lang-btn {
+    padding: 0 9px;
+    font-size: 0.82rem;
+  }
+
+  .seg-btn {
+    min-width: 48px;
+    padding: 0 9px;
+    font-size: 0.84rem;
   }
 }
 

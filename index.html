@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#FEF9ED" />
+    <meta
+      name="description"
+      content="抵抗器の写真に線を引くだけでカラーコードを読み取るWebアプリ。AIを使わずブラウザ内の画像処理のみで動作し、4・5・6本帯と手動計算に対応。"
+    />
     <title>抵抗カラーコード読み取り</title>
     <link
       rel="icon"
@@ -14,10 +18,10 @@
     <link
       rel="preload"
       as="style"
-      href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Yomogi&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Quicksand:wght@500;600;700&family=Yomogi&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
     />
     <link
-      href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Yomogi&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Quicksand:wght@500;600;700&family=Yomogi&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="style.css" />
@@ -105,7 +109,7 @@
           </svg>
           <div class="header-title-wrap">
             <div class="title-row">
-              <h1>抵抗カラーコード読み取り</h1>
+              <h1 data-i18n="header.title">抵抗カラーコード読み取り</h1>
               <svg class="title-sparkle" viewBox="0 0 36 36" aria-hidden="true">
                 <use href="#doodle-sparkle-ink" />
               </svg>
@@ -113,17 +117,46 @@
             <svg class="title-underline" id="titleUnderline" viewBox="0 0 260 14" preserveAspectRatio="none" aria-hidden="true">
               <path d="M4 9.5 C 58 4.2, 128 12.2, 194 6.8 C 224 4.5, 245 7.5, 256 8.2" />
             </svg>
-            <p class="header-sub">写真から線をなぞって推定・手動入力にも対応</p>
+            <p class="header-sub" data-i18n="header.subtitle">写真から線をなぞって推定・手動入力にも対応</p>
           </div>
         </div>
 
         <div class="header-actions">
+          <div
+            class="lang-switch"
+            id="langSwitch"
+            role="group"
+            aria-label="言語切替"
+            data-i18n-aria-label="header.langSwitchLabel"
+          >
+            <button
+              type="button"
+              class="lang-btn active"
+              data-lang="ja"
+              aria-pressed="true"
+              aria-label="日本語に切り替え"
+              data-i18n-aria-label="header.langJaLabel"
+            >
+              JA
+            </button>
+            <button
+              type="button"
+              class="lang-btn"
+              data-lang="en"
+              aria-pressed="false"
+              aria-label="英語に切り替え"
+              data-i18n-aria-label="header.langEnLabel"
+            >
+              EN
+            </button>
+          </div>
           <a
             href="https://github.com/lingmulongtai/resistor-reader"
             target="_blank"
             rel="noopener"
             class="sketch-btn outline github-star-btn"
             aria-label="GitHubでスターを付ける（新しいタブで開く）"
+            data-i18n-aria-label="header.githubAriaLabel"
           >
             <svg class="btn-icon github-mark" viewBox="0 0 16 16" aria-hidden="true">
               <path
@@ -140,8 +173,8 @@
                 d="M8 1.5l1.94 3.93 4.34.63-3.14 3.06.74 4.32L8 11.4l-3.88 2.04.74-4.32-3.14-3.06 4.34-.63L8 1.5Z"
               />
             </svg>
-            <span class="github-label-full">GitHubでスター</span>
-            <span class="github-label-short" aria-hidden="true">Star</span>
+            <span class="github-label-full" data-i18n="header.githubFull">GitHubでスター</span>
+            <span class="github-label-short" aria-hidden="true" data-i18n="header.githubShort">Star</span>
             <span class="ext-indicator" aria-hidden="true">↗</span>
           </a>
           <button
@@ -154,19 +187,25 @@
             <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
               <use href="#doodle-bulb" />
             </svg>
-            撮影のコツ
+            <span data-i18n="header.tipsBtn">撮影のコツ</span>
           </button>
         </div>
       </header>
 
-      <section id="tipsPopover" class="tips-banner" hidden aria-label="撮影のコツ">
+      <section
+        id="tipsPopover"
+        class="tips-banner"
+        hidden
+        aria-label="撮影のコツ"
+        data-i18n-aria-label="tips.regionLabel"
+      >
         <div class="tips-banner-head">
           <svg class="tips-head-icon" viewBox="0 0 24 24" aria-hidden="true">
             <use href="#doodle-bulb" />
           </svg>
-          <span class="tips-banner-title">きれいに読むための4つのコツ</span>
+          <span class="tips-banner-title" data-i18n="tips.heading">きれいに読むための4つのコツ</span>
         </div>
-        <ul class="tips-list">
+        <ul class="tips-list" id="tipsList">
           <li><strong>明るい場所</strong>：影や強い反射を避け、均一な光の下で撮影</li>
           <li><strong>白い背景</strong>：コピー用紙など白く無地の上に置く</li>
           <li><strong>抵抗を水平に</strong>：帯が縦に並ぶ向きでまっすぐ撮る</li>
@@ -176,7 +215,7 @@
 
       <main class="workspace">
         <!-- Photo & Line Drawing Card -->
-        <section class="card photo-card" aria-label="写真入力と指定ライン">
+        <section class="card photo-card" aria-label="写真入力と指定ライン" data-i18n-aria-label="photo.cardLabel">
           <div id="photoToolbar" class="photo-toolbar" hidden>
             <span class="toolbar-hint-wrap">
               <svg class="toolbar-pencil" viewBox="0 0 28 28" aria-hidden="true">
@@ -185,8 +224,23 @@
               <span class="toolbar-hint" id="canvasStatus">抵抗本体の端から端へなぞってください</span>
             </span>
             <div class="toolbar-actions">
-              <button type="button" id="clearLineBtn" class="sketch-btn subtle small" hidden>線を消す</button>
-              <button type="button" id="replacePhotoBtn" class="sketch-btn outline small">別の写真</button>
+              <button
+                type="button"
+                id="clearLineBtn"
+                class="sketch-btn subtle small"
+                hidden
+                data-i18n="photo.clearLineBtn"
+              >
+                線を消す
+              </button>
+              <button
+                type="button"
+                id="replacePhotoBtn"
+                class="sketch-btn outline small"
+                data-i18n="photo.replacePhotoBtn"
+              >
+                別の写真
+              </button>
             </div>
           </div>
 
@@ -201,7 +255,13 @@
           <input id="fileInput" type="file" accept="image/*" class="sr-only" />
 
           <!-- Empty / Dropzone state -->
-          <div id="dropZone" class="drop-zone" role="region" aria-label="写真の読み込み">
+          <div
+            id="dropZone"
+            class="drop-zone"
+            role="region"
+            aria-label="写真の読み込み"
+            data-i18n-aria-label="photo.dropZoneLabel"
+          >
             <div class="drop-zone-inner">
               <!-- Hand-drawn little resistor character doodle -->
               <div class="mascot-stage">
@@ -211,6 +271,8 @@
                   class="mascot-btn"
                   aria-label="抵抗キャラクター（押すと小ネタが変わります）"
                   title="押すと小ネタが変わります"
+                  data-i18n-aria-label="photo.mascotAriaLabel"
+                  data-i18n-title="photo.mascotTitle"
                 >
                   <svg class="mascot-svg" viewBox="0 0 168 96" aria-hidden="true">
                     <!-- Soft leaf backdrop blob -->
@@ -324,15 +386,19 @@
                 </button>
               </div>
 
-              <p class="drop-title">抵抗の写真を読み込む</p>
-              <p class="drop-desc">写真なしでも下の色チップから手動計算できます</p>
+              <p class="drop-title" data-i18n="photo.dropTitle">抵抗の写真を読み込む</p>
+              <p class="drop-desc" data-i18n="photo.dropDesc">写真なしでも下の色チップから手動計算できます</p>
 
               <div class="upload-actions">
-                <button type="button" id="cameraBtn" class="sketch-btn primary">カメラで撮影</button>
-                <button type="button" id="fileBtn" class="sketch-btn leaf">画像を選択</button>
+                <button type="button" id="cameraBtn" class="sketch-btn primary" data-i18n="photo.cameraBtn">
+                  カメラで撮影
+                </button>
+                <button type="button" id="fileBtn" class="sketch-btn leaf" data-i18n="photo.fileBtn">
+                  画像を選択
+                </button>
               </div>
 
-              <p class="drop-hint-desktop">または画像をここにドラッグ＆ドロップ</p>
+              <p class="drop-hint-desktop" data-i18n="photo.dropHintDesktop">または画像をここにドラッグ＆ドロップ</p>
 
               <!-- Rotating electronics joke speech note -->
               <div class="idle-joke-bubble" aria-live="off">
@@ -346,6 +412,8 @@
                   class="joke-next-btn"
                   aria-label="次のひとことを表示"
                   title="次のひとこと"
+                  data-i18n-aria-label="photo.jokeNextAriaLabel"
+                  data-i18n-title="photo.jokeNextTitle"
                 >
                   <svg viewBox="0 0 20 20" aria-hidden="true">
                     <path
@@ -361,7 +429,7 @@
               </div>
             </div>
 
-            <ul class="tips-inline" aria-label="撮影のコツ">
+            <ul class="tips-inline" id="tipsInline" aria-label="撮影のコツ" data-i18n-aria-label="tips.regionLabel">
               <li>明るい場所</li>
               <li>白い背景</li>
               <li>抵抗を水平に</li>
@@ -371,16 +439,48 @@
 
           <!-- Interactive Canvas Stage -->
           <div id="canvasStage" class="canvas-stage" hidden>
-            <canvas id="photoCanvas" aria-label="抵抗写真の操作キャンバス"></canvas>
-            <div class="canvas-zoom-controls" role="group" aria-label="拡大縮小コントロール">
-              <button type="button" id="zoomInBtn" class="zoom-btn" aria-label="拡大" title="拡大">＋</button>
-              <button type="button" id="zoomOutBtn" class="zoom-btn" aria-label="縮小" title="縮小">−</button>
+            <canvas
+              id="photoCanvas"
+              aria-label="抵抗写真の操作キャンバス"
+              data-i18n-aria-label="photo.canvasLabel"
+            ></canvas>
+            <div
+              class="canvas-zoom-controls"
+              role="group"
+              aria-label="拡大縮小コントロール"
+              data-i18n-aria-label="photo.zoomGroupLabel"
+            >
+              <button
+                type="button"
+                id="zoomInBtn"
+                class="zoom-btn"
+                aria-label="拡大"
+                title="拡大"
+                data-i18n-aria-label="photo.zoomInLabel"
+                data-i18n-title="photo.zoomInLabel"
+              >
+                ＋
+              </button>
+              <button
+                type="button"
+                id="zoomOutBtn"
+                class="zoom-btn"
+                aria-label="縮小"
+                title="縮小"
+                data-i18n-aria-label="photo.zoomOutLabel"
+                data-i18n-title="photo.zoomOutLabel"
+              >
+                −
+              </button>
               <button
                 type="button"
                 id="zoomResetBtn"
                 class="zoom-btn zoom-fit-btn"
                 aria-label="全体表示に戻す"
                 title="全体表示に戻す"
+                data-i18n="photo.zoomResetBtn"
+                data-i18n-aria-label="photo.zoomResetLabel"
+                data-i18n-title="photo.zoomResetLabel"
               >
                 フィット
               </button>
@@ -389,7 +489,7 @@
               <svg class="guide-pencil" viewBox="0 0 28 28" aria-hidden="true">
                 <use href="#doodle-pencil" />
               </svg>
-              <span>抵抗の左端から右端へドラッグ</span>
+              <span data-i18n="photo.canvasGuide">抵抗の左端から右端へドラッグ</span>
             </div>
           </div>
 
@@ -398,9 +498,9 @@
         </section>
 
         <!-- Result & Band Chips Card -->
-        <section class="card result-card" aria-label="読み取り結果と色帯の編集">
+        <section class="card result-card" aria-label="読み取り結果と色帯の編集" data-i18n-aria-label="result.cardLabel">
           <div class="controls-bar">
-            <div class="segmented" role="radiogroup" aria-label="帯の本数">
+            <div class="segmented" role="radiogroup" aria-label="帯の本数" data-i18n-aria-label="result.bandCountLabel">
               <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-count="4">
                 4本
               </button>
@@ -411,7 +511,13 @@
                 6本
               </button>
             </div>
-            <button type="button" id="reverseBtn" class="sketch-btn outline small" title="帯の並びを左右反転">
+            <button
+              type="button"
+              id="reverseBtn"
+              class="sketch-btn outline small"
+              title="帯の並びを左右反転"
+              data-i18n-title="result.reverseTitle"
+            >
               <svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true">
                 <path
                   d="M2.5 5.5h10m0 0-2.5-2.5m2.5 2.5-2.5 2.5M13.5 10.5h-10m0 0 2.5-2.5m-2.5 2.5 2.5 2.5"
@@ -422,7 +528,7 @@
                   stroke-linejoin="round"
                 />
               </svg>
-              反転
+              <span data-i18n="result.reverseBtn">反転</span>
             </button>
           </div>
 
@@ -463,10 +569,16 @@
           <!-- Editable Band Chips (Custom Dropdowns) -->
           <div class="bands-section">
             <div class="bands-header">
-              <span class="bands-label">色帯（タップして修正）</span>
+              <span class="bands-label" data-i18n="result.bandsLabel">色帯（タップして修正）</span>
               <span id="modeBadge" class="mode-badge">手動</span>
             </div>
-            <div id="bandChips" class="band-chips" role="group" aria-label="各帯の色設定"></div>
+            <div
+              id="bandChips"
+              class="band-chips"
+              role="group"
+              aria-label="各帯の色設定"
+              data-i18n-aria-label="result.bandChipsLabel"
+            ></div>
           </div>
 
           <!-- Confidence / Warning Hints (shown only when relevant) -->
@@ -475,6 +587,7 @@
       </main>
     </div>
 
+    <script src="i18n.js"></script>
     <script src="decode.js"></script>
     <script src="app.js"></script>
   </body>

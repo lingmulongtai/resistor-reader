@@ -2,6 +2,7 @@
   'use strict';
 
   const D = window.ResistorDecode;
+  const I = window.ResistorI18n;
 
   // DOM elements
   const appHeader = document.getElementById('appHeader');
@@ -9,6 +10,10 @@
   const headerDoodle = document.querySelector('.header-doodle');
   const headerTitleWrap = document.querySelector('.header-title-wrap');
   const headerActions = document.querySelector('.header-actions');
+  const langButtons = Array.from(document.querySelectorAll('.lang-btn'));
+  const metaDescriptionEl = document.querySelector('meta[name="description"]');
+  const tipsListEl = document.getElementById('tipsList');
+  const tipsInlineEl = document.getElementById('tipsInline');
   const titleSparkle = document.querySelector('.title-sparkle');
   const photoCardEl = document.querySelector('.photo-card');
   const resultCardEl = document.querySelector('.result-card');
@@ -69,8 +74,25 @@
     6: ['brown', 'black', 'black', 'red', 'brown', 'brown'],
   };
 
+  function readSavedLang() {
+    try {
+      return window.localStorage.getItem(I.STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  function writeSavedLang(lang) {
+    try {
+      window.localStorage.setItem(I.STORAGE_KEY, lang);
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }
+
   // App state
   const state = {
+    lang: I.detectInitialLang(readSavedLang(), navigator.languages, navigator.language),
     bandCount: 4,
     bands: DEFAULT_BANDS[4].slice(),
     sourceMode: 'manual', // 'manual' | 'photo'
@@ -96,12 +118,107 @@
     loupeNormPoint: null,
     loupeScreenPoint: null,
     pendingTapStart: null, // { x, y } in normalized image coords for tap-then-tap
+    canvasStatusKey: 'status.tracePrompt',
+    canvasStatusParams: null,
     lastAnalysis: null,
     openDropdownIndex: -1,
     focusedOptionIndex: -1,
     lastReadoutKey: '',
     hasInitialRendered: false,
   };
+
+  function t(key, params) {
+    return I.t(state.lang, key, params);
+  }
+
+  function colorName(colorId) {
+    return t(`colors.${colorId}`) || colorId;
+  }
+
+  function roleLabel(role) {
+    return t(`roles.${role}`) || role;
+  }
+
+  function setCanvasStatus(key, params = null) {
+    state.canvasStatusKey = key;
+    state.canvasStatusParams = params;
+    renderCanvasStatus();
+  }
+
+  function renderCanvasStatus() {
+    if (!canvasStatus) return;
+    canvasStatus.textContent = t(state.canvasStatusKey, state.canvasStatusParams) || '';
+  }
+
+  function applyStaticTranslations() {
+    document.documentElement.lang = state.lang;
+    document.title = t('meta.title');
+    if (metaDescriptionEl) {
+      metaDescriptionEl.setAttribute('content', t('meta.description'));
+    }
+
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      const text = t(key);
+      if (typeof text === 'string') el.textContent = text;
+    });
+
+    document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-aria-label');
+      const text = t(key);
+      if (typeof text === 'string') el.setAttribute('aria-label', text);
+    });
+
+    document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-title');
+      const text = t(key);
+      if (typeof text === 'string') el.setAttribute('title', text);
+    });
+
+    if (tipsListEl) {
+      const items = t('tips.items') || [];
+      const colon = t('tips.colon') || ': ';
+      tipsListEl.innerHTML = '';
+      for (const item of items) {
+        const li = document.createElement('li');
+        const strong = document.createElement('strong');
+        strong.textContent = item.lead;
+        li.appendChild(strong);
+        li.appendChild(document.createTextNode(`${colon}${item.detail}`));
+        tipsListEl.appendChild(li);
+      }
+    }
+
+    if (tipsInlineEl) {
+      const pills = t('tips.inline') || [];
+      tipsInlineEl.innerHTML = '';
+      for (const label of pills) {
+        const li = document.createElement('li');
+        li.textContent = label;
+        tipsInlineEl.appendChild(li);
+      }
+    }
+
+    for (const btn of langButtons) {
+      const active = btn.dataset.lang === state.lang;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  function setLanguage(nextLang, { persist = true } = {}) {
+    const normalized = I.normalizeLang(nextLang);
+    if (!normalized) return;
+    state.lang = normalized;
+    if (persist) writeSavedLang(normalized);
+    applyStaticTranslations();
+    showIdleJoke(currentJokeIdx, false);
+    renderCanvasStatus();
+    if (state.lastAnalysis && state.lastAnalysis.ok) {
+      renderAnalysisMeta(state.lastAnalysis);
+    }
+    renderAll();
+  }
 
   // --- Motion & Sketchbook Helpers (CSS + Web Animations API only) ---
 
@@ -165,48 +282,20 @@
     document.documentElement.classList.toggle('canvas-interacting', Boolean(active));
   }
 
-  // Electronics setup -> punchline idle jokes
-  const IDLE_JOKES = [
-    {
-      setup: '「茶・黒・赤・金…これ 1kΩ ですよね？」',
-      punch: '「はい、電子工作界の『とりあえず生』です。」',
-    },
-    {
-      setup: '「あれ、赤と茶の見分けがつきません！」',
-      punch: '「安心してください、熟練者も最後にはテスターを出します。」',
-    },
-    {
-      setup: '「抵抗の向きってどっちが前ですか？」',
-      punch: '「金や銀がだいたいお尻です。たまに両端が茶色で裏切られます。」',
-    },
-    {
-      setup: '「パーツ箱から出てきた謎の抵抗…」',
-      punch: '「袋に戻さなかった過去の自分に、100Ωくらい抵抗したい。」',
-    },
-    {
-      setup: '「白紙の上に置くと読みやすいらしいですよ」',
-      punch: '「机の上のジャンパ線ジャングルから、まず救出してください。」',
-    },
-    {
-      setup: '「AIで読んでるんですか？」',
-      punch: '「いいえ、ただの算数の塊です。写真は外に1ピクセルも出しません。」',
-    },
-    {
-      setup: '「黄・紫・赤… 4.7kΩ ですね！」',
-      punch: '「I2Cのプルアップに呼ばれすぎて、過労気味の定番メンバーです。」',
-    },
-    {
-      setup: '「1MΩ の抵抗を触りながら測ったら値が変です」',
-      punch: '「あなたの指も、だいたい数MΩの並列抵抗になっています。」',
-    },
-  ];
   let currentJokeIdx = 0;
   let jokeTimerId = 0;
 
+  function getIdleJokes() {
+    const jokes = t('idleJokes');
+    return Array.isArray(jokes) && jokes.length > 0 ? jokes : [];
+  }
+
   function showIdleJoke(nextIdx, animateSwap = true) {
     if (!idleJokeText || !idleJokePunch) return;
-    currentJokeIdx = ((nextIdx % IDLE_JOKES.length) + IDLE_JOKES.length) % IDLE_JOKES.length;
-    const item = IDLE_JOKES[currentJokeIdx];
+    const jokes = getIdleJokes();
+    if (jokes.length === 0) return;
+    currentJokeIdx = ((nextIdx % jokes.length) + jokes.length) % jokes.length;
+    const item = jokes[currentJokeIdx];
     const copyWrap = idleJokeText.parentElement;
 
     const applyText = () => {
@@ -264,7 +353,7 @@
   }
 
   function formatMultiplierShort(mult) {
-    if (mult === null || mult === undefined) return '非標準';
+    if (mult === null || mult === undefined) return t('result.nonStandard');
     if (mult >= 1e9) return '×1G';
     if (mult >= 1e6) return `×${mult / 1e6}M`;
     if (mult >= 1e3) return `×${mult / 1e3}k`;
@@ -276,16 +365,16 @@
     const c = D.COLOR_MAP[colorId];
     if (!c) return '—';
     if (role === 'digit1' || role === 'digit2' || role === 'digit3') {
-      return c.digit !== null ? `${c.digit}` : '非標準';
+      return c.digit !== null ? `${c.digit}` : t('result.nonStandard');
     }
     if (role === 'multiplier') {
       return formatMultiplierShort(c.multiplier);
     }
     if (role === 'tolerance') {
-      return c.tolerance !== null ? `±${c.tolerance}%` : '非標準';
+      return c.tolerance !== null ? `±${c.tolerance}%` : t('result.nonStandard');
     }
     if (role === 'tempco') {
-      return c.tempco !== null ? `${c.tempco} ppm` : '非標準';
+      return c.tempco !== null ? `${c.tempco} ppm` : t('result.nonStandard');
     }
     return '—';
   }
@@ -319,7 +408,7 @@
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      canvasStatus.textContent = '画像を読み込めませんでした。別のファイルをお試しください。';
+      setCanvasStatus('status.loadError');
     };
     img.src = url;
   }
@@ -359,7 +448,7 @@
     clearLineBtn.hidden = true;
     canvasGuide.hidden = false;
     analysisMeta.hidden = true;
-    canvasStatus.textContent = '抵抗本体の端から端へなぞってください';
+    setCanvasStatus('status.tracePrompt');
 
     resizeDisplayCanvas(true);
     drawCanvas();
@@ -1051,7 +1140,7 @@
       // Short tap: keep as start anchor for tap-then-tap workflow
       state.pendingTapStart = { x: state.line.x0, y: state.line.y0 };
       state.line = null;
-      canvasStatus.textContent = '反対側の端をタップしてください';
+      setCanvasStatus('status.tapSecondEnd');
       drawCanvas();
       return;
     }
@@ -1199,7 +1288,7 @@
     }
   });
 
-  // Zoom overlay buttons (+, -, フィット)
+  // Zoom overlay buttons (+, -, Fit)
   function zoomByCenter(multiplier) {
     if (!state.offscreen || !state.viewport) return;
     const vp = state.viewport;
@@ -1316,7 +1405,7 @@
     state.lastAnalysis = result;
 
     if (!result.ok) {
-      canvasStatus.textContent = result.error;
+      setCanvasStatus(result.errorCode === 'lineTooShort' ? 'status.lineTooShort' : 'status.tracePrompt');
       drawCanvas();
       return;
     }
@@ -1339,7 +1428,10 @@
       state.bands = merged;
     }
 
-    canvasStatus.textContent = `${result.detectedCount}本の帯を検出（端点ドラッグで微調整可）`;
+    setCanvasStatus(
+      result.detectedCount === 1 ? 'status.detectedBandOne' : 'status.detectedBands',
+      { count: result.detectedCount }
+    );
     renderAnalysisMeta(result);
     drawCanvas();
     renderAll({ staggerChips: true });
@@ -1347,25 +1439,21 @@
 
   function renderAnalysisMeta(result) {
     const raw = result.body.rawRgb;
-    const bodyLabelMap = {
-      beige: 'ベージュ系',
-      blue: '青系（金属皮膜）',
-      green: '薄緑系',
-      gray: '灰・無彩色系',
-    };
-    const bodyText = bodyLabelMap[result.body.type] || '標準';
-    const oriText =
-      result.orientation.reason === 'tolerance-metallic'
-        ? '金/銀帯から向き自動判定'
-        : result.orientation.reason === 'gap-asymmetry'
-          ? '帯間隔から向き自動判定'
-          : result.orientation.reason === 'color-rules'
-            ? '色規則から向き推定'
-            : '向き曖昧（反転で切替可）';
+    const bodyText =
+      t(`analysisMeta.bodyTypes.${result.body.type}`) || t('analysisMeta.bodyTypes.default');
+    const oriKey =
+      result.orientation.reason === 'tolerance-metallic' ||
+      result.orientation.reason === 'gap-asymmetry' ||
+      result.orientation.reason === 'color-rules'
+        ? result.orientation.reason
+        : 'ambiguous';
+    const oriText = t(`analysisMeta.orientation.${oriKey}`);
+    const bodyPrefix = t('analysisMeta.bodyPrefix');
+    const countText = t('analysisMeta.detectedCount', { count: result.detectedCount });
 
     analysisMeta.innerHTML = `
-      <span><span class="meta-swatch" style="background:rgb(${raw.r},${raw.g},${raw.b})"></span>本体色: ${bodyText}</span>
-      <span>検出帯数: ${result.detectedCount}本</span>
+      <span><span class="meta-swatch" style="background:rgb(${raw.r},${raw.g},${raw.b})"></span>${bodyPrefix}: ${bodyText}</span>
+      <span>${countText}</span>
       <span>${oriText}</span>
     `;
     analysisMeta.hidden = false;
@@ -1386,10 +1474,12 @@
     for (const btn of segButtons) {
       const c = Number(btn.dataset.count);
       const active = c === state.bandCount;
+      btn.textContent = t('result.bandCountOption', { count: c });
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-checked', String(active));
     }
-    modeBadgeEl.textContent = state.sourceMode === 'photo' ? '写真から検出' : '手動';
+    modeBadgeEl.textContent =
+      state.sourceMode === 'photo' ? t('result.modePhoto') : t('result.modeManual');
     modeBadgeEl.classList.toggle('detected', state.sourceMode === 'photo');
 
     const highlightReverse =
@@ -1400,13 +1490,30 @@
     reverseBtn.classList.toggle('highlight', Boolean(highlightReverse));
   }
 
+  function formatDecodeError(decoded) {
+    if (!decoded || !decoded.errorCode) return decoded ? decoded.error || '' : '';
+    const p = decoded.errorParams || {};
+    return t(`errors.${decoded.errorCode}`, {
+      role: p.role ? roleLabel(p.role) : '',
+      color: p.color ? colorName(p.color) : '',
+    });
+  }
+
+  function formatDecodeWarning(item) {
+    if (!item || !item.code) return '';
+    const p = item.params || {};
+    return t(`warnings.${item.code}`, {
+      color: p.color ? colorName(p.color) : '',
+    });
+  }
+
   function renderReadout() {
     const decoded = D.decodeBands(state.bands);
     if (!decoded.valid) {
       resistanceValueEl.textContent = '—';
       toleranceValueEl.hidden = true;
       tempcoValueEl.hidden = true;
-      decodeErrorEl.textContent = decoded.error;
+      decodeErrorEl.textContent = formatDecodeError(decoded);
       decodeErrorEl.hidden = false;
       eSeriesRow.hidden = true;
       if (readoutValueWrap) readoutValueWrap.classList.add('is-invalid');
@@ -1458,10 +1565,15 @@
 
   function formatESeriesHtml(label, match) {
     if (match.exact) {
-      return `${label}: <strong>${match.formatted}</strong><span class="eseries-exact">一致</span>`;
+      return `${label}: <strong>${match.formatted}</strong><span class="eseries-exact">${t('result.eSeriesExactBadge')}</span>`;
     }
     const sign = match.diffPercent > 0 ? '+' : '';
-    return `${label}最寄り: ${match.formatted} (${sign}${match.diffPercent}%)`;
+    return t('result.eSeriesNearest', {
+      series: label,
+      value: match.formatted,
+      sign,
+      diff: match.diffPercent,
+    });
   }
 
   function renderResistorSvg() {
@@ -1528,7 +1640,9 @@
 
     state.bands.forEach((colorId, idx) => {
       const role = roles[idx];
-      const color = D.COLOR_MAP[colorId];
+      const cName = colorName(colorId);
+      const rLabel = roleLabel(role);
+      const meaning = roleMeaningForColor(colorId, role);
       const isClose = closeSet.has(idx);
       const isOpen = state.openDropdownIndex === idx;
       const swatch = swatchClassAndStyle(colorId);
@@ -1543,23 +1657,23 @@
       btn.setAttribute('aria-expanded', String(isOpen));
       btn.setAttribute(
         'aria-label',
-        `${D.ROLE_LABELS_JA[role]}: ${color ? color.ja : colorId}（${roleMeaningForColor(colorId, role)}）`
+        t('result.chipAriaLabel', { role: rLabel, color: cName, meaning })
       );
       btn.dataset.bandIndex = String(idx);
 
       btn.innerHTML = `
         <span class="chip-role-row">
-          <span class="chip-role">${D.ROLE_LABELS_JA[role]}</span>
-          ${isClose ? '<span class="chip-warn-dot" title="色の判定が僅差です"></span>' : ''}
+          <span class="chip-role">${rLabel}</span>
+          ${isClose ? `<span class="chip-warn-dot" title="${t('result.closeCallTitle')}"></span>` : ''}
         </span>
         <span class="chip-color-row">
           <span class="${swatch.cls}"${swatch.bg ? ` style="background:${swatch.bg}"` : ''}></span>
-          <span class="chip-name">${color ? color.ja : colorId}</span>
+          <span class="chip-name">${cName}</span>
           <svg class="chip-chevron" viewBox="0 0 16 12" aria-hidden="true">
             <path d="M2.5 3.4 C4.8 5.5, 6.5 7.4, 8 8.6 C9.5 7.4, 11.2 5.5, 13.5 3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </span>
-        <span class="chip-meaning">${roleMeaningForColor(colorId, role)}</span>
+        <span class="chip-meaning">${meaning}</span>
       `;
 
       btn.addEventListener('click', (ev) => {
@@ -1629,7 +1743,7 @@
     const menu = document.createElement('div');
     menu.className = 'dropdown-menu';
     menu.setAttribute('role', 'listbox');
-    menu.setAttribute('aria-label', `${D.ROLE_LABELS_JA[role]}の色を選択`);
+    menu.setAttribute('aria-label', t('result.dropdownAriaLabel', { role: roleLabel(role) }));
     menu.tabIndex = -1;
 
     let optCounter = 0;
@@ -1649,7 +1763,7 @@
 
       opt.innerHTML = `
         <span class="${swatch.cls}"${swatch.bg ? ` style="background:${swatch.bg}"` : ''}></span>
-        <span class="opt-name">${c.ja}</span>
+        <span class="opt-name">${colorName(c.id)}</span>
         <span class="opt-val">${roleMeaningForColor(c.id, role)}</span>
         <svg class="opt-sparkle" viewBox="0 0 36 36" aria-hidden="true"><use href="#doodle-sparkle-ink" /></svg>
       `;
@@ -1794,7 +1908,9 @@
 
       if (![4, 5, 6].includes(res.detectedCount)) {
         lines.push(
-          `検出された帯は ${res.detectedCount} 本でした。線を抵抗の端から端まで引き直すか、色チップを手動修正してください。`
+          t(res.detectedCount === 1 ? 'hints.unexpectedCountOne' : 'hints.unexpectedCount', {
+            count: res.detectedCount,
+          })
         );
       }
 
@@ -1803,23 +1919,26 @@
           .filter((i) => i < roles.length && res.bands[i])
           .map((i) => {
             const b = res.bands[i];
-            const c1 = D.COLOR_MAP[b.classification.color]?.ja || b.classification.color;
-            const c2 = D.COLOR_MAP[b.classification.runnerUp]?.ja || b.classification.runnerUp;
-            return `${D.ROLE_LABELS_JA[roles[i]]}（${c1} / ${c2}）`;
+            return t('hints.closeCallItem', {
+              role: roleLabel(roles[i]),
+              c1: colorName(b.classification.color),
+              c2: colorName(b.classification.runnerUp),
+            });
           });
         if (items.length > 0) {
-          lines.push(`判定が僅差の帯があります：${items.join('、')}。必要に応じてタップして修正してください。`);
+          lines.push(t('hints.closeCall', { items: items.join(t('hints.listSep')) }));
         }
       }
 
       if (res.orientation.ambiguous) {
-        lines.push('帯の向きが曖昧です。値が不自然な場合は「反転」ボタンを押してください。');
+        lines.push(t('hints.ambiguousOrientation'));
       }
     }
 
-    if (decoded.valid && decoded.warnings.length > 0) {
-      for (const w of decoded.warnings) {
-        lines.push(w);
+    if (decoded.valid && Array.isArray(decoded.warningItems) && decoded.warningItems.length > 0) {
+      for (const item of decoded.warningItems) {
+        const msg = formatDecodeWarning(item);
+        if (msg) lines.push(msg);
       }
     }
 
@@ -1834,6 +1953,15 @@
   }
 
   // --- Controls Event Handlers ---
+
+  langButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.lang;
+      if (next && next !== state.lang) {
+        setLanguage(next, { persist: true });
+      }
+    });
+  });
 
   tipsToggleBtn.addEventListener('click', () => {
     const expanded = tipsToggleBtn.getAttribute('aria-expanded') === 'true';
@@ -1920,7 +2048,7 @@
     clearLineBtn.hidden = true;
     canvasGuide.hidden = false;
     analysisMeta.hidden = true;
-    canvasStatus.textContent = '抵抗本体の端から端へなぞってください';
+    setCanvasStatus('status.tracePrompt');
     drawCanvas();
     renderHints();
   });
@@ -2039,11 +2167,20 @@
     const waitFonts = (() => {
       const fonts = document.fonts;
       if (!fonts || typeof fonts.load !== 'function') return Promise.resolve();
-      const loads = [
-        fonts.load('400 28px "Yomogi"', '抵抗カラーコード読み取り'),
-        fonts.load('500 15px "Zen Kaku Gothic New"', '写真から線をなぞって推定手動入力にも対応'),
-        fonts.load('700 32px "Quicksand"', '1kΩ±5%E24E96'),
-      ];
+      const titleSample = t('header.title');
+      const subSample = t('header.subtitle');
+      const loads =
+        state.lang === 'en'
+          ? [
+              fonts.load('400 28px "Patrick Hand"', titleSample),
+              fonts.load('600 15px "Quicksand"', subSample),
+              fonts.load('700 32px "Quicksand"', '1kΩ±5%E24E96'),
+            ]
+          : [
+              fonts.load('400 28px "Yomogi"', titleSample),
+              fonts.load('500 15px "Zen Kaku Gothic New"', subSample),
+              fonts.load('700 32px "Quicksand"', '1kΩ±5%E24E96'),
+            ];
       if (fonts.ready && typeof fonts.ready.then === 'function') {
         loads.push(fonts.ready);
       }
@@ -2146,6 +2283,8 @@
   }
 
   // Initial render (manual mode ready immediately)
+  applyStaticTranslations();
+  renderCanvasStatus();
   showIdleJoke(0, false);
   renderAll();
   playIntro();
