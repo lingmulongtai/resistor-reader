@@ -3,26 +3,126 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#FEF9ED" />
     <title>抵抗カラーコード読み取り</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='10' width='24' height='12' rx='4' fill='%23e0c496' stroke='%23844820' stroke-width='2'/%3E%3Crect x='9' y='10' width='3' height='12' fill='%23844820'/%3E%3Crect x='14' y='10' width='3' height='12' fill='%23222224'/%3E%3Crect x='19' y='10' width='3' height='12' fill='%23d62828'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FEF9ED'/%3E%3Cpath d='M2 16h5M25 16h5' stroke='%2322244A' stroke-width='2.4' stroke-linecap='round'/%3E%3Crect x='6' y='10' width='20' height='12' rx='5' fill='%23F3DEB6' stroke='%2322244A' stroke-width='2.2'/%3E%3Crect x='10' y='11' width='2.6' height='10' fill='%23844820'/%3E%3Crect x='14' y='11' width='2.6' height='10' fill='%2322244A'/%3E%3Crect x='18' y='11' width='2.6' height='10' fill='%23d62828'/%3E%3Crect x='22' y='11' width='2' height='10' fill='%23F5C842'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Yomogi&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Yomogi&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
+      rel="stylesheet"
     />
     <link rel="stylesheet" href="style.css" />
+    <script id="intro-boot">
+      try {
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          var root = document.documentElement;
+          root.classList.add('intro');
+          var clear = function () {
+            root.classList.remove('intro');
+            clearTimeout(window.__introTimer);
+          };
+          window.__introClear = clear;
+          window.__introTimer = setTimeout(clear, 1800);
+          var skipEarly = function () {
+            window.__introSkipped = true;
+            clear();
+          };
+          window.__introSkipEarly = skipEarly;
+          addEventListener('pointerdown', skipEarly, { once: true, passive: true, capture: true });
+          addEventListener('keydown', skipEarly, { once: true, passive: true, capture: true });
+          addEventListener('touchstart', skipEarly, { once: true, passive: true, capture: true });
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
+    <!-- Shared hand-drawn SVG symbol definitions (flat fills, rounded navy ink) -->
+    <svg class="doodle-defs" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="doodle-sparkle" viewBox="0 0 32 32">
+          <path
+            d="M16 2.5 C17.6 10.6, 21.4 14.4, 29.5 16 C21.4 17.6, 17.6 21.4, 16 29.5 C14.4 21.4, 10.6 17.6, 2.5 16 C10.6 14.4, 14.4 10.6, 16 2.5 Z"
+            fill="currentColor"
+          />
+        </symbol>
+
+        <symbol id="doodle-sparkle-ink" viewBox="0 0 36 36">
+          <path
+            d="M18 4 C19.8 12.2, 23.8 16.2, 32 18 C23.8 19.8, 19.8 23.8, 18 32 C16.2 23.8, 12.2 19.8, 4 18 C12.2 16.2, 16.2 12.2, 18 4 Z"
+            fill="#F5C842"
+            stroke="#22244A"
+            stroke-width="2.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+
+        <symbol id="doodle-pencil" viewBox="0 0 28 28">
+          <g stroke="#22244A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5.5 22.5 L8.2 15.6 L19.6 4.4 C20.7 3.4, 22.5 3.5, 23.5 4.5 C24.5 5.5, 24.6 7.3, 23.6 8.4 L12.4 19.8 Z" fill="#F5C842" />
+            <path d="M17.5 6.5 L21.5 10.5" fill="none" />
+            <path d="M19.3 4.7 L23.3 8.7 L23.6 8.4 C24.6 7.3, 24.5 5.5, 23.5 4.5 C22.5 3.5, 20.7 3.4, 19.6 4.4 Z" fill="#F4B9A0" />
+            <path d="M8.2 15.6 L12.4 19.8 L5.5 22.5 Z" fill="#FFFDF7" />
+            <path d="M5.5 22.5 L7.4 20.8 L6.2 19.6 Z" fill="#22244A" />
+          </g>
+        </symbol>
+
+        <symbol id="doodle-bulb" viewBox="0 0 24 24">
+          <g stroke="#22244A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3.2 C7.8 3.2, 5.4 6.2, 5.4 9.6 C5.4 12.1, 7 13.7, 8.2 15.2 C8.7 15.8, 9 16.4, 9.1 17.2 L14.9 17.2 C15 16.4, 15.3 15.8, 15.8 15.2 C17 13.7, 18.6 12.1, 18.6 9.6 C18.6 6.2, 16.2 3.2, 12 3.2 Z" fill="#FDF0BE" />
+            <path d="M9.4 20.2 L14.6 20.2" fill="none" />
+            <path d="M10.4 17.2 L10.4 13.2 C10.4 12.2, 11.1 11.6, 12 11.6 C12.9 11.6, 13.6 12.2, 13.6 13.2 L13.6 17.2" fill="none" />
+          </g>
+        </symbol>
+      </defs>
+    </svg>
+
     <div class="app-shell">
-      <header class="app-header">
-        <div class="header-title-wrap">
-          <h1>抵抗カラーコード読み取り</h1>
-          <p class="header-sub">写真から線をなぞって推定・手動入力にも対応</p>
+      <header class="app-header" id="appHeader">
+        <div class="header-brand">
+          <!-- Little hand-drawn resistor emblem -->
+          <svg class="header-doodle" viewBox="0 0 60 36" aria-hidden="true">
+            <g stroke="#22244A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 18 C6 17.5, 9 18.6, 12 18" fill="none" />
+              <path d="M48 18 C51 17.4, 54 18.5, 57 18" fill="none" />
+              <path d="M13 10.5 C19 8.8, 41 8.8, 47 10.5 C49.4 12.6, 49.4 23.4, 47 25.5 C41 27.2, 19 27.2, 13 25.5 C10.6 23.4, 10.6 12.6, 13 10.5 Z" fill="#F3DEB6" />
+              <path d="M18 10.2 L18 25.8" stroke="#844820" stroke-width="3.6" />
+              <path d="M24.2 10 L24.2 26" stroke="#22244A" stroke-width="3.6" />
+              <path d="M30.4 10 L30.4 26" stroke="#D62828" stroke-width="3.6" />
+              <path d="M40.5 10.4 L40.5 25.6" stroke="#F5C842" stroke-width="3.6" />
+              <!-- Re-ink body outline neatly over bands -->
+              <path d="M13 10.5 C19 8.8, 41 8.8, 47 10.5 C49.4 12.6, 49.4 23.4, 47 25.5 C41 27.2, 19 27.2, 13 25.5 C10.6 23.4, 10.6 12.6, 13 10.5 Z" fill="none" />
+            </g>
+          </svg>
+          <div class="header-title-wrap">
+            <div class="title-row">
+              <h1>抵抗カラーコード読み取り</h1>
+              <svg class="title-sparkle" viewBox="0 0 36 36" aria-hidden="true">
+                <use href="#doodle-sparkle-ink" />
+              </svg>
+            </div>
+            <svg class="title-underline" id="titleUnderline" viewBox="0 0 260 14" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M4 9.5 C 58 4.2, 128 12.2, 194 6.8 C 224 4.5, 245 7.5, 256 8.2" />
+            </svg>
+            <p class="header-sub">写真から線をなぞって推定・手動入力にも対応</p>
+          </div>
         </div>
+
         <div class="header-actions">
           <a
             href="https://github.com/lingmulongtai/resistor-reader"
             target="_blank"
             rel="noopener"
-            class="secondary-btn small github-star-btn"
+            class="sketch-btn outline github-star-btn"
             aria-label="GitHubでスターを付ける（新しいタブで開く）"
           >
             <svg class="btn-icon github-mark" viewBox="0 0 16 16" aria-hidden="true">
@@ -33,8 +133,11 @@
             </svg>
             <svg class="star-icon" viewBox="0 0 16 16" aria-hidden="true">
               <path
-                fill="currentColor"
-                d="M8 1.35l1.94 3.93 4.34.63-3.14 3.06.74 4.32L8 11.25l-3.88 2.04.74-4.32-3.14-3.06 4.34-.63L8 1.35Z"
+                fill="#F5C842"
+                stroke="#22244A"
+                stroke-width="1.35"
+                stroke-linejoin="round"
+                d="M8 1.5l1.94 3.93 4.34.63-3.14 3.06.74 4.32L8 11.4l-3.88 2.04.74-4.32-3.14-3.06 4.34-.63L8 1.5Z"
               />
             </svg>
             <span class="github-label-full">GitHubでスター</span>
@@ -44,16 +147,25 @@
           <button
             type="button"
             id="tipsToggleBtn"
-            class="ghost-btn"
+            class="sketch-btn outline tips-toggle-btn"
             aria-expanded="false"
             aria-controls="tipsPopover"
           >
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#doodle-bulb" />
+            </svg>
             撮影のコツ
           </button>
         </div>
       </header>
 
-      <section id="tipsPopover" class="tips-banner" hidden>
+      <section id="tipsPopover" class="tips-banner" hidden aria-label="撮影のコツ">
+        <div class="tips-banner-head">
+          <svg class="tips-head-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#doodle-bulb" />
+          </svg>
+          <span class="tips-banner-title">きれいに読むための4つのコツ</span>
+        </div>
         <ul class="tips-list">
           <li><strong>明るい場所</strong>：影や強い反射を避け、均一な光の下で撮影</li>
           <li><strong>白い背景</strong>：コピー用紙など白く無地の上に置く</li>
@@ -66,10 +178,15 @@
         <!-- Photo & Line Drawing Card -->
         <section class="card photo-card" aria-label="写真入力と指定ライン">
           <div id="photoToolbar" class="photo-toolbar" hidden>
-            <span class="toolbar-hint" id="canvasStatus">抵抗本体の端から端へなぞってください</span>
+            <span class="toolbar-hint-wrap">
+              <svg class="toolbar-pencil" viewBox="0 0 28 28" aria-hidden="true">
+                <use href="#doodle-pencil" />
+              </svg>
+              <span class="toolbar-hint" id="canvasStatus">抵抗本体の端から端へなぞってください</span>
+            </span>
             <div class="toolbar-actions">
-              <button type="button" id="clearLineBtn" class="ghost-btn small" hidden>線を消す</button>
-              <button type="button" id="replacePhotoBtn" class="ghost-btn small">別の写真</button>
+              <button type="button" id="clearLineBtn" class="sketch-btn subtle small" hidden>線を消す</button>
+              <button type="button" id="replacePhotoBtn" class="sketch-btn outline small">別の写真</button>
             </div>
           </div>
 
@@ -86,23 +203,164 @@
           <!-- Empty / Dropzone state -->
           <div id="dropZone" class="drop-zone" role="region" aria-label="写真の読み込み">
             <div class="drop-zone-inner">
-              <svg class="drop-icon" viewBox="0 0 40 40" aria-hidden="true">
-                <rect x="4" y="13" width="32" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2" />
-                <line x1="1" y1="20" x2="4" y2="20" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                <line x1="36" y1="20" x2="39" y2="20" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                <line x1="12" y1="14" x2="12" y2="26" stroke="#844820" stroke-width="2.5" />
-                <line x1="17" y1="14" x2="17" y2="26" stroke="#222224" stroke-width="2.5" />
-                <line x1="22" y1="14" x2="22" y2="26" stroke="#d62828" stroke-width="2.5" />
-                <line x1="29" y1="14" x2="29" y2="26" stroke="#c8a44a" stroke-width="2.5" />
-              </svg>
+              <!-- Hand-drawn little resistor character doodle -->
+              <div class="mascot-stage">
+                <button
+                  type="button"
+                  id="resistorMascot"
+                  class="mascot-btn"
+                  aria-label="抵抗キャラクター（押すと小ネタが変わります）"
+                  title="押すと小ネタが変わります"
+                >
+                  <svg class="mascot-svg" viewBox="0 0 168 96" aria-hidden="true">
+                    <!-- Soft leaf backdrop blob -->
+                    <path
+                      class="mascot-blob"
+                      d="M86 14 C122 11, 148 27, 150 51 C152 74, 128 88, 86 87 C44 86, 18 74, 20 50 C22 26, 50 17, 86 14 Z"
+                      fill="#EEF5DB"
+                      stroke="#22244A"
+                      stroke-width="2"
+                      stroke-dasharray="5 5"
+                    />
+                    <!-- Floating sparkles -->
+                    <g class="mascot-sparkle-1">
+                      <path
+                        d="M144 12 C145.2 17.2, 147.8 19.8, 153 21 C147.8 22.2, 145.2 24.8, 144 30 C142.8 24.8, 140.2 22.2, 135 21 C140.2 19.8, 142.8 17.2, 144 12 Z"
+                        fill="#F5C842"
+                        stroke="#22244A"
+                        stroke-width="1.9"
+                        stroke-linejoin="round"
+                      />
+                    </g>
+                    <g class="mascot-sparkle-2">
+                      <path
+                        d="M23 19 C23.8 22.6, 25.4 24.2, 29 25 C25.4 25.8, 23.8 27.4, 23 31 C22.2 27.4, 20.6 25.8, 17 25 C20.6 24.2, 22.2 22.6, 23 19 Z"
+                        fill="#C5DE8E"
+                        stroke="#22244A"
+                        stroke-width="1.8"
+                        stroke-linejoin="round"
+                      />
+                    </g>
+                    <!-- Bobbing resistor character body -->
+                    <g class="mascot-body">
+                      <!-- Wavy wire legs / arms -->
+                      <path
+                        d="M14 54 C21 52, 26 56, 36 53"
+                        fill="none"
+                        stroke="#22244A"
+                        stroke-width="3"
+                        stroke-linecap="round"
+                      />
+                      <path
+                        d="M132 53 C142 56, 147 51, 154 53"
+                        fill="none"
+                        stroke="#22244A"
+                        stroke-width="3"
+                        stroke-linecap="round"
+                      />
+                      <!-- Little wire feet -->
+                      <path
+                        d="M66 71 C65 77, 63 79, 59 79 M102 71 C103 77, 105 79, 109 79"
+                        fill="none"
+                        stroke="#22244A"
+                        stroke-width="2.6"
+                        stroke-linecap="round"
+                      />
+                      <!-- Peanut-shaped ceramic resistor body -->
+                      <path
+                        d="M42 33 C51 28, 63 32, 84 32 C105 32, 117 28, 126 33 C134 38, 134 66, 126 70 C117 75, 105 71, 84 71 C63 71, 51 75, 42 70 C34 66, 34 38, 42 33 Z"
+                        fill="#F3DEB6"
+                        stroke="#22244A"
+                        stroke-width="2.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                      <!-- Color bands (1kΩ: brown, black, red, gold) -->
+                      <path d="M51 31.8 L51 71.5" stroke="#844820" stroke-width="6.5" stroke-linecap="butt" />
+                      <path d="M62 32.2 L62 71.2" stroke="#22244A" stroke-width="6.5" stroke-linecap="butt" />
+                      <path d="M107 32.2 L107 71.2" stroke="#D62828" stroke-width="6.5" stroke-linecap="butt" />
+                      <path d="M119 31.8 L119 71.5" stroke="#F5C842" stroke-width="5.8" stroke-linecap="butt" />
+                      <!-- Cream specular highlight stroke -->
+                      <path
+                        d="M46 38 C64 36.5, 104 36.5, 122 38"
+                        fill="none"
+                        stroke="#FFFDF7"
+                        stroke-width="3"
+                        stroke-linecap="round"
+                        opacity="0.72"
+                      />
+                      <!-- Clean navy outline on top of bands -->
+                      <path
+                        d="M42 33 C51 28, 63 32, 84 32 C105 32, 117 28, 126 33 C134 38, 134 66, 126 70 C117 75, 105 71, 84 71 C63 71, 51 75, 42 70 C34 66, 34 38, 42 33 Z"
+                        fill="none"
+                        stroke="#22244A"
+                        stroke-width="2.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                      <!-- Cute face in the center between bands -->
+                      <g class="mascot-eyes">
+                        <circle cx="77" cy="50" r="2.6" fill="#22244A" />
+                        <circle cx="92" cy="50" r="2.6" fill="#22244A" />
+                      </g>
+                      <!-- Blush cheeks -->
+                      <path
+                        d="M70 55.5 L73 53 M73.5 56 L76.5 53.5 M93 53.5 L96 56 M96.5 53 L99.5 55.5"
+                        stroke="#F4B9A0"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                      />
+                      <!-- Tiny happy w-mouth -->
+                      <path
+                        d="M80.5 54.5 C82 57, 84 57, 84.8 54.8 C85.6 57, 87.6 57, 89 54.5"
+                        fill="none"
+                        stroke="#22244A"
+                        stroke-width="2.1"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </g>
+                  </svg>
+                </button>
+              </div>
+
               <p class="drop-title">抵抗の写真を読み込む</p>
               <p class="drop-desc">写真なしでも下の色チップから手動計算できます</p>
+
               <div class="upload-actions">
-                <button type="button" id="cameraBtn" class="primary-btn">カメラで撮影</button>
-                <button type="button" id="fileBtn" class="secondary-btn">画像を選択</button>
+                <button type="button" id="cameraBtn" class="sketch-btn primary">カメラで撮影</button>
+                <button type="button" id="fileBtn" class="sketch-btn leaf">画像を選択</button>
               </div>
+
               <p class="drop-hint-desktop">または画像をここにドラッグ＆ドロップ</p>
+
+              <!-- Rotating electronics joke speech note -->
+              <div class="idle-joke-bubble" aria-live="off">
+                <div class="idle-joke-copy">
+                  <span id="idleJokeText" class="idle-joke-setup">「茶・黒・赤・金…これ 1kΩ ですよね？」</span>
+                  <span id="idleJokePunch" class="idle-joke-punch">「はい、電子工作界の『とりあえず生』です。」</span>
+                </div>
+                <button
+                  type="button"
+                  id="idleJokeNextBtn"
+                  class="joke-next-btn"
+                  aria-label="次のひとことを表示"
+                  title="次のひとこと"
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path
+                      d="M4.5 10h10.5m0 0-3.6-3.6M15 10l-3.6 3.6"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.1"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </button>
+              </div>
             </div>
+
             <ul class="tips-inline" aria-label="撮影のコツ">
               <li>明るい場所</li>
               <li>白い背景</li>
@@ -117,11 +375,22 @@
             <div class="canvas-zoom-controls" role="group" aria-label="拡大縮小コントロール">
               <button type="button" id="zoomInBtn" class="zoom-btn" aria-label="拡大" title="拡大">＋</button>
               <button type="button" id="zoomOutBtn" class="zoom-btn" aria-label="縮小" title="縮小">−</button>
-              <button type="button" id="zoomResetBtn" class="zoom-btn zoom-fit-btn" aria-label="全体表示に戻す" title="全体表示に戻す">
+              <button
+                type="button"
+                id="zoomResetBtn"
+                class="zoom-btn zoom-fit-btn"
+                aria-label="全体表示に戻す"
+                title="全体表示に戻す"
+              >
                 フィット
               </button>
             </div>
-            <div id="canvasGuide" class="canvas-guide">抵抗の左端から右端へドラッグ</div>
+            <div id="canvasGuide" class="canvas-guide">
+              <svg class="guide-pencil" viewBox="0 0 28 28" aria-hidden="true">
+                <use href="#doodle-pencil" />
+              </svg>
+              <span>抵抗の左端から右端へドラッグ</span>
+            </div>
           </div>
 
           <!-- Detection Meta (only shown after a line is analyzed) -->
@@ -142,13 +411,13 @@
                 6本
               </button>
             </div>
-            <button type="button" id="reverseBtn" class="secondary-btn small" title="帯の並びを左右反転">
+            <button type="button" id="reverseBtn" class="sketch-btn outline small" title="帯の並びを左右反転">
               <svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true">
                 <path
                   d="M2.5 5.5h10m0 0-2.5-2.5m2.5 2.5-2.5 2.5M13.5 10.5h-10m0 0 2.5-2.5m-2.5 2.5 2.5 2.5"
                   fill="none"
                   stroke="currentColor"
-                  stroke-width="1.5"
+                  stroke-width="1.8"
                   stroke-linecap="round"
                   stroke-linejoin="round"
                 />
@@ -160,7 +429,21 @@
           <!-- Primary Value Readout -->
           <div class="readout" aria-live="polite">
             <div class="readout-main">
-              <span id="resistanceValue" class="resistance-value">1 kΩ</span>
+              <span class="readout-value-wrap" id="readoutValueWrap">
+                <svg
+                  class="scribble-circle"
+                  id="scribbleCircle"
+                  viewBox="0 0 220 76"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    id="scribbleCirclePath"
+                    d="M34 15 C 86 4, 174 5, 202 25 C 222 40, 206 64, 146 69 C 80 74, 18 66, 12 43 C 8 24, 34 11, 86 10"
+                  />
+                </svg>
+                <span id="resistanceValue" class="resistance-value">1 kΩ</span>
+              </span>
               <span id="toleranceValue" class="tolerance-badge">±5%</span>
               <span id="tempcoValue" class="tempco-badge" hidden>100 ppm/K</span>
             </div>
@@ -172,9 +455,9 @@
             </div>
           </div>
 
-          <!-- Mini Live Resistor Diagram -->
+          <!-- Mini Hand-Drawn Live Resistor Diagram -->
           <div class="resistor-preview-wrap" aria-hidden="true">
-            <svg id="resistorSvg" class="resistor-svg" viewBox="0 0 320 64" preserveAspectRatio="xMidYMid meet"></svg>
+            <svg id="resistorSvg" class="resistor-svg" viewBox="0 0 320 68" preserveAspectRatio="xMidYMid meet"></svg>
           </div>
 
           <!-- Editable Band Chips (Custom Dropdowns) -->

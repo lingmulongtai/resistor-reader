@@ -4,6 +4,21 @@
   const D = window.ResistorDecode;
 
   // DOM elements
+  const appHeader = document.getElementById('appHeader');
+  const titleUnderlinePath = document.querySelector('#titleUnderline path');
+  const headerDoodle = document.querySelector('.header-doodle');
+  const headerTitleWrap = document.querySelector('.header-title-wrap');
+  const headerActions = document.querySelector('.header-actions');
+  const titleSparkle = document.querySelector('.title-sparkle');
+  const photoCardEl = document.querySelector('.photo-card');
+  const resultCardEl = document.querySelector('.result-card');
+  const readoutValueWrap = document.getElementById('readoutValueWrap');
+  const scribbleCirclePath = document.getElementById('scribbleCirclePath');
+  const resistorMascotBtn = document.getElementById('resistorMascot');
+  const idleJokeText = document.getElementById('idleJokeText');
+  const idleJokePunch = document.getElementById('idleJokePunch');
+  const idleJokeNextBtn = document.getElementById('idleJokeNextBtn');
+
   const tipsToggleBtn = document.getElementById('tipsToggleBtn');
   const tipsPopover = document.getElementById('tipsPopover');
   const cameraInput = document.getElementById('cameraInput');
@@ -84,7 +99,163 @@
     lastAnalysis: null,
     openDropdownIndex: -1,
     focusedOptionIndex: -1,
+    lastReadoutKey: '',
+    hasInitialRendered: false,
   };
+
+  // --- Motion & Sketchbook Helpers (CSS + Web Animations API only) ---
+
+  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function prefersReducedMotion() {
+    return reducedMotionQuery.matches;
+  }
+
+  function safeAnimate(el, keyframes, options) {
+    if (!el || prefersReducedMotion() || typeof el.animate !== 'function') return null;
+    try {
+      return el.animate(keyframes, options);
+    } catch {
+      return null;
+    }
+  }
+
+  function drawStrokePath(pathEl, duration = 560, delay = 0) {
+    if (!pathEl || typeof pathEl.getTotalLength !== 'function') return;
+    const len = pathEl.getTotalLength();
+    if (!len || prefersReducedMotion()) {
+      pathEl.style.strokeDasharray = '';
+      pathEl.style.strokeDashoffset = '';
+      pathEl.style.opacity = '';
+      return;
+    }
+    const dash = Math.ceil(len + 8);
+    pathEl.style.strokeDasharray = `${dash} ${dash}`;
+    pathEl.style.strokeDashoffset = `${dash}`;
+    const anim = safeAnimate(
+      pathEl,
+      [
+        { strokeDashoffset: dash, opacity: 0.9 },
+        { strokeDashoffset: 0, opacity: 1 },
+      ],
+      {
+        duration,
+        delay,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'forwards',
+      }
+    );
+    if (anim) {
+      anim.onfinish = () => {
+        pathEl.style.strokeDasharray = '';
+        pathEl.style.strokeDashoffset = '';
+        pathEl.style.opacity = '';
+        try {
+          anim.cancel();
+        } catch {
+          // Ignore cancel errors
+        }
+      };
+    } else {
+      pathEl.style.strokeDasharray = '';
+      pathEl.style.strokeDashoffset = '';
+    }
+  }
+
+  function setCanvasInteracting(active) {
+    document.documentElement.classList.toggle('canvas-interacting', Boolean(active));
+  }
+
+  // Electronics setup -> punchline idle jokes
+  const IDLE_JOKES = [
+    {
+      setup: '「茶・黒・赤・金…これ 1kΩ ですよね？」',
+      punch: '「はい、電子工作界の『とりあえず生』です。」',
+    },
+    {
+      setup: '「あれ、赤と茶の見分けがつきません！」',
+      punch: '「安心してください、熟練者も最後にはテスターを出します。」',
+    },
+    {
+      setup: '「抵抗の向きってどっちが前ですか？」',
+      punch: '「金や銀がだいたいお尻です。たまに両端が茶色で裏切られます。」',
+    },
+    {
+      setup: '「パーツ箱から出てきた謎の抵抗…」',
+      punch: '「袋に戻さなかった過去の自分に、100Ωくらい抵抗したい。」',
+    },
+    {
+      setup: '「白紙の上に置くと読みやすいらしいですよ」',
+      punch: '「机の上のジャンパ線ジャングルから、まず救出してください。」',
+    },
+    {
+      setup: '「AIで読んでるんですか？」',
+      punch: '「いいえ、ただの算数の塊です。写真は外に1ピクセルも出しません。」',
+    },
+    {
+      setup: '「黄・紫・赤… 4.7kΩ ですね！」',
+      punch: '「I2Cのプルアップに呼ばれすぎて、過労気味の定番メンバーです。」',
+    },
+    {
+      setup: '「1MΩ の抵抗を触りながら測ったら値が変です」',
+      punch: '「あなたの指も、だいたい数MΩの並列抵抗になっています。」',
+    },
+  ];
+  let currentJokeIdx = 0;
+  let jokeTimerId = 0;
+
+  function showIdleJoke(nextIdx, animateSwap = true) {
+    if (!idleJokeText || !idleJokePunch) return;
+    currentJokeIdx = ((nextIdx % IDLE_JOKES.length) + IDLE_JOKES.length) % IDLE_JOKES.length;
+    const item = IDLE_JOKES[currentJokeIdx];
+    const copyWrap = idleJokeText.parentElement;
+
+    const applyText = () => {
+      idleJokeText.textContent = item.setup;
+      idleJokePunch.textContent = item.punch;
+      if (animateSwap && copyWrap) {
+        safeAnimate(
+          copyWrap,
+          [
+            { opacity: 0, transform: 'translateY(5px)' },
+            { opacity: 1, transform: 'translateY(0)' },
+          ],
+          { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+      }
+    };
+
+    if (animateSwap && copyWrap && !prefersReducedMotion()) {
+      const out = safeAnimate(
+        copyWrap,
+        [
+          { opacity: 1, transform: 'translateY(0)' },
+          { opacity: 0, transform: 'translateY(-4px)' },
+        ],
+        { duration: 140, easing: 'ease-in' }
+      );
+      if (out) {
+        out.onfinish = applyText;
+        return;
+      }
+    }
+    applyText();
+  }
+
+  function startJokeRotation() {
+    stopJokeRotation();
+    if (prefersReducedMotion() || document.hidden || dropZone.hidden) return;
+    jokeTimerId = window.setInterval(() => {
+      if (document.hidden || dropZone.hidden || prefersReducedMotion()) return;
+      showIdleJoke(currentJokeIdx + 1, true);
+    }, 7500);
+  }
+
+  function stopJokeRotation() {
+    if (jokeTimerId) {
+      clearInterval(jokeTimerId);
+      jokeTimerId = 0;
+    }
+  }
 
   // --- Utilities ---
 
@@ -182,6 +353,7 @@
     state.offscreen = off;
 
     dropZone.hidden = true;
+    stopJokeRotation();
     canvasStage.hidden = false;
     photoToolbar.hidden = false;
     clearLineBtn.hidden = true;
@@ -261,6 +433,53 @@
     }
   }
 
+  function strokeCrayonLine(x0, y0, x1, y1, color, lineWidth, wobbleAmp = 0.75) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) return;
+    const steps = clamp(Math.round(len / 14), 4, 24);
+    const nx = -dy / len;
+    const ny = dx / len;
+
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const edgeFade = Math.sin(t * Math.PI);
+      const wobble =
+        wobbleAmp *
+        edgeFade *
+        (Math.sin(t * 17.3 + 0.6) * 0.65 + Math.cos(t * 29.1 + 1.4) * 0.35);
+      const px = x0 + dx * t + nx * wobble;
+      const py = y0 + dy * t + ny * wobble;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+
+  function traceSketchCircle(cx, cy, radius, seed = 0, wobble = 0.045) {
+    const segs = 28;
+    ctx.beginPath();
+    for (let i = 0; i <= segs; i++) {
+      const ang = (i / segs) * Math.PI * 2;
+      const r =
+        radius *
+        (1 +
+          wobble * Math.sin(ang * 3 + seed) +
+          wobble * 0.55 * Math.cos(ang * 5 - seed * 1.3));
+      const px = cx + Math.cos(ang) * r;
+      const py = cy + Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
   function drawCanvas() {
     if (!state.offscreen || !state.viewport) return;
     const vp = state.viewport;
@@ -280,7 +499,7 @@
 
     if (state.pendingTapStart && !state.line) {
       const pt = D.normToScreen(state.pendingTapStart.x, state.pendingTapStart.y, vp);
-      drawHandle(pt.sx, pt.sy);
+      drawHandle(pt.sx, pt.sy, true);
     }
 
     if (!state.line) return;
@@ -301,7 +520,7 @@
       const nx = (-dy / len) * corridorHalfPx;
       const ny = (dx / len) * corridorHalfPx;
 
-      // Subtle translucent sampling strip corridor (tracks true image-space strip width)
+      // Soft flat leaf-green sampling corridor with dashed navy boundary
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(x0 + nx, y0 + ny);
@@ -309,26 +528,18 @@
       ctx.lineTo(x1 - nx, y1 - ny);
       ctx.lineTo(x0 - nx, y0 - ny);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(37, 99, 235, 0.16)';
+      ctx.fillStyle = 'rgba(197, 222, 142, 0.28)';
       ctx.fill();
-
-      // White outer line for contrast on dark or bright resistors (constant on-screen thickness)
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.lineWidth = 4;
-      ctx.lineCap = 'round';
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = 'rgba(34, 36, 74, 0.45)';
+      ctx.lineWidth = 1.2;
       ctx.stroke();
+      ctx.setLineDash([]);
 
-      // Accent inner line
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.strokeStyle = '#1d4ed8';
-      ctx.lineWidth = 2;
-      ctx.lineCap = 'round';
-      ctx.stroke();
+      // Cream outer backing for clear contrast on dark or bright resistors
+      strokeCrayonLine(x0, y0, x1, y1, 'rgba(255, 253, 247, 0.94)', 5.2, 0.7);
+      // Crayon navy ink primary stroke
+      strokeCrayonLine(x0, y0, x1, y1, '#22244A', 2.6, 0.85);
 
       // Draw detected band tick marks along the line (constant on-screen size)
       if (state.lastAnalysis && state.lastAnalysis.ok && state.lastAnalysis.bands.length > 0) {
@@ -339,40 +550,65 @@
           const bx = x0 + dx * t;
           const by = y0 + dy * t;
           const c = D.COLOR_MAP[band.classification.color];
+
+          // Hard offset micro shadow
           ctx.beginPath();
-          ctx.arc(bx, by, 5.5, 0, Math.PI * 2);
-          ctx.fillStyle = c ? c.hex : '#fff';
+          ctx.arc(bx + 1, by + 1.5, 6.2, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(34, 36, 74, 0.24)';
           ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = band.classification.closeCall ? '#f59e0b' : '#ffffff';
+
+          // Swatch dot + cream/navy outline
+          ctx.beginPath();
+          ctx.arc(bx, by, 5.8, 0, Math.PI * 2);
+          ctx.fillStyle = c ? c.hex : '#FFFDF7';
+          ctx.fill();
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = band.classification.closeCall ? '#F5C842' : '#FFFDF7';
+          ctx.stroke();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = '#22244A';
           ctx.stroke();
         }
-        // Small directional halo on the reading-order end
+        // Hand-drawn directional halo on the reading-order end
         const endX = rev ? x0 : x1;
         const endY = rev ? y0 : y1;
-        ctx.beginPath();
-        ctx.arc(endX, endY, 11, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(29, 78, 216, 0.35)';
-        ctx.lineWidth = 2;
+        traceSketchCircle(endX, endY, 14.5, 0.7, 0.055);
+        ctx.strokeStyle = '#F5C842';
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+        traceSketchCircle(endX, endY, 14.5, 0.7, 0.055);
+        ctx.strokeStyle = '#22244A';
+        ctx.lineWidth = 1.4;
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    drawHandle(x0, y0);
-    drawHandle(x1, y1);
+    drawHandle(x0, y0, state.dragMode === 'start');
+    drawHandle(x1, y1, state.dragMode === 'end' || state.dragMode === 'new');
     drawLoupeOverlay();
   }
 
-  function drawHandle(x, y) {
+  function drawHandle(x, y, isActive = false) {
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(x, y, HANDLE_VISUAL_RADIUS, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
+    // Flat riso offset shadow (no blur)
+    traceSketchCircle(x + 1.6, y + 2.2, HANDLE_VISUAL_RADIUS + 0.5, 0.4, 0.055);
+    ctx.fillStyle = 'rgba(34, 36, 74, 0.24)';
     ctx.fill();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = '#1d4ed8';
+
+    // Cream hand-drawn handle circle with navy outline
+    traceSketchCircle(x, y, HANDLE_VISUAL_RADIUS + 0.5, 0.4, 0.055);
+    ctx.fillStyle = '#FFFDF7';
+    ctx.fill();
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#22244A';
     ctx.stroke();
+
+    // Inner accent dot
+    ctx.beginPath();
+    ctx.arc(x, y, 2.7, 0, Math.PI * 2);
+    ctx.fillStyle = isActive ? '#F5C842' : '#C5DE8E';
+    ctx.fill();
     ctx.restore();
   }
 
@@ -409,7 +645,7 @@
 
     const vp = state.viewport;
     const radius = LOUPE_SIZE / 2;
-    const margin = 10;
+    const margin = 12;
     const gap = state.activeDrawPointerType === 'touch' ? 44 : 26;
     const sx = state.loupeScreenPoint.x;
     const sy = state.loupeScreenPoint.y;
@@ -443,14 +679,10 @@
     const ix = state.loupeNormPoint.x * vp.imgW;
     const iy = state.loupeNormPoint.y * vp.imgH;
 
-    // Drop shadow backdrop circle
+    // Flat riso offset shadow backdrop (no blur)
     ctx.save();
-    ctx.shadowColor = 'rgba(24, 24, 27, 0.28)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 6;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fillStyle = '#eceae4';
+    traceSketchCircle(cx + 3.5, cy + 4.5, radius + 2, 1.1, 0.025);
+    ctx.fillStyle = 'rgba(34, 36, 74, 0.24)';
     ctx.fill();
     ctx.restore();
 
@@ -460,7 +692,7 @@
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.clip();
 
-    ctx.fillStyle = '#eceae4';
+    ctx.fillStyle = '#F6EFE0';
     ctx.fillRect(cx - radius, cy - radius, LOUPE_SIZE, LOUPE_SIZE);
 
     ctx.imageSmoothingEnabled = loupeScale < 2;
@@ -481,64 +713,70 @@
         ctx.beginPath();
         ctx.moveTo(lx0, ly0);
         ctx.lineTo(lx1, ly1);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = 'rgba(255, 253, 247, 0.9)';
+        ctx.lineWidth = 4;
         ctx.lineCap = 'round';
         ctx.stroke();
 
         ctx.beginPath();
         ctx.moveTo(lx0, ly0);
         ctx.lineTo(lx1, ly1);
-        ctx.strokeStyle = '#1d4ed8';
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#22244A';
+        ctx.lineWidth = 2;
         ctx.lineCap = 'round';
         ctx.stroke();
       }
     }
 
     // Dual-contrast crosshair with open center so the target pixel remains unobstructed
-    const gapR = 6;
+    const gapR = 6.5;
     const drawCross = (strokeStyle, lineWidth) => {
       ctx.beginPath();
-      ctx.moveTo(cx - radius + 6, cy);
+      ctx.moveTo(cx - radius + 7, cy);
       ctx.lineTo(cx - gapR, cy);
       ctx.moveTo(cx + gapR, cy);
-      ctx.lineTo(cx + radius - 6, cy);
-      ctx.moveTo(cx, cy - radius + 6);
+      ctx.lineTo(cx + radius - 7, cy);
+      ctx.moveTo(cx, cy - radius + 7);
       ctx.lineTo(cx, cy - gapR);
       ctx.moveTo(cx, cy + gapR);
-      ctx.lineTo(cx, cy + radius - 6);
+      ctx.lineTo(cx, cy + radius - 7);
       ctx.strokeStyle = strokeStyle;
       ctx.lineWidth = lineWidth;
+      ctx.lineCap = 'round';
       ctx.stroke();
     };
-    drawCross('rgba(255, 255, 255, 0.9)', 3);
-    drawCross('rgba(24, 24, 27, 0.85)', 1.2);
+    drawCross('rgba(255, 253, 247, 0.92)', 3.2);
+    drawCross('#22244A', 1.4);
 
-    // Subtle target ring around the exact center pixel
+    // Subtle sketchbook target ring around exact center pixel
     ctx.beginPath();
     ctx.arc(cx, cy, gapR, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#F5C842';
+    ctx.lineWidth = 2.6;
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(cx, cy, gapR, 0, Math.PI * 2);
-    ctx.strokeStyle = '#1d4ed8';
+    ctx.strokeStyle = '#22244A';
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
     ctx.restore();
 
-    // Crisp outer rim (white ring + subtle dark hairline)
+    // Sketchbook hand-drawn outer rim (cream band + organic navy double-ink ring)
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#FFFDF7';
+    ctx.lineWidth = 4.5;
     ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius + 1.5, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(24, 24, 27, 0.26)';
+
+    traceSketchCircle(cx, cy, radius + 1.4, 1.1, 0.025);
+    ctx.strokeStyle = '#22244A';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    traceSketchCircle(cx, cy, radius - 1.4, 2.7, 0.018);
+    ctx.strokeStyle = 'rgba(34, 36, 74, 0.35)';
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.restore();
@@ -627,6 +865,7 @@
     }
 
     const screenPt = getCanvasScreenPoint(ev);
+    setCanvasInteracting(true);
     state.activePointers.set(ev.pointerId, {
       x: screenPt.x,
       y: screenPt.y,
@@ -825,6 +1064,9 @@
 
   function handlePointerEnd(ev) {
     state.activePointers.delete(ev.pointerId);
+    if (state.activePointers.size === 0) {
+      setCanvasInteracting(false);
+    }
     try {
       if (photoCanvas.hasPointerCapture(ev.pointerId)) {
         photoCanvas.releasePointerCapture(ev.pointerId);
@@ -1100,7 +1342,7 @@
     canvasStatus.textContent = `${result.detectedCount}本の帯を検出（端点ドラッグで微調整可）`;
     renderAnalysisMeta(result);
     drawCanvas();
-    renderAll();
+    renderAll({ staggerChips: true });
   }
 
   function renderAnalysisMeta(result) {
@@ -1131,12 +1373,13 @@
 
   // --- Rendering Result, SVG Preview, Custom Dropdown Chips, Hints ---
 
-  function renderAll() {
+  function renderAll(animOpts = {}) {
     renderSegmentedControl();
     renderReadout();
     renderResistorSvg();
-    renderBandChips();
+    renderBandChips(animOpts);
     renderHints();
+    state.hasInitialRendered = true;
   }
 
   function renderSegmentedControl() {
@@ -1166,9 +1409,12 @@
       decodeErrorEl.textContent = decoded.error;
       decodeErrorEl.hidden = false;
       eSeriesRow.hidden = true;
+      if (readoutValueWrap) readoutValueWrap.classList.add('is-invalid');
+      state.lastReadoutKey = 'invalid';
       return;
     }
 
+    if (readoutValueWrap) readoutValueWrap.classList.remove('is-invalid');
     decodeErrorEl.hidden = true;
     resistanceValueEl.textContent = decoded.formatted;
 
@@ -1193,6 +1439,21 @@
     } else {
       eSeriesRow.hidden = true;
     }
+
+    const nextKey = `${decoded.formatted}|${decoded.formattedTolerance || ''}|${decoded.formattedTempco || ''}`;
+    if (state.hasInitialRendered && nextKey !== state.lastReadoutKey) {
+      safeAnimate(
+        resistanceValueEl,
+        [
+          { transform: 'scale(0.92) rotate(-2deg)' },
+          { transform: 'scale(1.07) rotate(1.3deg)', offset: 0.55 },
+          { transform: 'scale(1) rotate(0deg)' },
+        ],
+        { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+      drawStrokePath(scribbleCirclePath, 520, 40);
+    }
+    state.lastReadoutKey = nextKey;
   }
 
   function formatESeriesHtml(label, match) {
@@ -1205,38 +1466,57 @@
 
   function renderResistorSvg() {
     const isBlue = state.bodyType === 'blue';
-    const bodyFill = isBlue ? '#6baed6' : '#e0c496';
-    const bodyStroke = isBlue ? '#4888b0' : '#b89660';
-    const bodyHighlight = isBlue ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.34)';
+    const bodyFill = isBlue ? '#9ACBE6' : '#F3DEB6';
 
-    // Band x positions inside body [68..252]
+    // Band x positions inside organic body [62..258]
     const positionsMap = {
-      4: [96, 128, 160, 214],
-      5: [88, 114, 140, 166, 218],
-      6: [84, 108, 132, 156, 196, 224],
+      4: [95, 128, 161, 214],
+      5: [87, 113, 139, 165, 218],
+      6: [83, 107, 131, 155, 195, 223],
     };
     const xs = positionsMap[state.bandCount] || positionsMap[4];
     const bandW = state.bandCount === 4 ? 14 : 12;
 
+    const bodyPath =
+      'M74 14 C88 10, 108 15, 160 15 C212 15, 232 10, 246 14 C258 18, 258 50, 246 54 C232 58, 212 53, 160 53 C108 53, 88 58, 74 54 C62 50, 62 18, 74 14 Z';
+
     const bandRects = state.bands
       .map((colorId, idx) => {
         const c = D.COLOR_MAP[colorId];
-        const fill = c ? c.hex : '#ccc';
-        const stroke = colorId === 'white' ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.08)';
-        return `<rect x="${xs[idx]}" y="12" width="${bandW}" height="40" rx="1.5" fill="${fill}" stroke="${stroke}" stroke-width="0.7" />`;
+        const fill = colorId === 'gold' ? '#D4AA3F' : colorId === 'silver' ? '#BCC3CC' : c ? c.hex : '#ccc';
+        const stroke = colorId === 'white' ? '#22244A' : 'rgba(34, 36, 74, 0.25)';
+        const shine =
+          colorId === 'gold' || colorId === 'silver'
+            ? `<rect x="${xs[idx] + 3}" y="12" width="3.5" height="44" fill="#FFFDF7" opacity="0.52" />`
+            : '';
+        return `<rect x="${xs[idx]}" y="10" width="${bandW}" height="48" fill="${fill}" stroke="${stroke}" stroke-width="0.9" />${shine}`;
       })
       .join('');
 
     resistorSvg.innerHTML = `
-      <line x1="12" y1="32" x2="64" y2="32" stroke="#9ca3af" stroke-width="4" stroke-linecap="round" />
-      <line x1="256" y1="32" x2="308" y2="32" stroke="#9ca3af" stroke-width="4" stroke-linecap="round" />
-      <rect x="64" y="12" width="192" height="40" rx="14" fill="${bodyFill}" stroke="${bodyStroke}" stroke-width="1.5" />
-      ${bandRects}
-      <rect x="70" y="15" width="180" height="8" rx="4" fill="${bodyHighlight}" />
+      <defs>
+        <clipPath id="resistorBodyClip">
+          <path d="${bodyPath}" />
+        </clipPath>
+      </defs>
+      <!-- Flat riso offset shadow -->
+      <path d="${bodyPath}" transform="translate(2.5 3.5)" fill="rgba(34, 36, 74, 0.14)" />
+      <!-- Slightly organic lead wires -->
+      <path d="M12 34 C28 32.5, 45 35.5, 64 34" fill="none" stroke="#22244A" stroke-width="3.6" stroke-linecap="round" />
+      <path d="M256 34 C275 32.5, 292 35.5, 308 34" fill="none" stroke="#22244A" stroke-width="3.6" stroke-linecap="round" />
+      <!-- Ceramic body -->
+      <path d="${bodyPath}" fill="${bodyFill}" />
+      <!-- Clipped flat color bands -->
+      <g clip-path="url(#resistorBodyClip)">
+        ${bandRects}
+        <path d="M74 21 C116 19, 204 19, 246 21" fill="none" stroke="#FFFDF7" stroke-width="3.5" stroke-linecap="round" opacity="0.6" />
+      </g>
+      <!-- Rounded navy ink outline -->
+      <path d="${bodyPath}" fill="none" stroke="#22244A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
     `;
   }
 
-  function renderBandChips() {
+  function renderBandChips(animOpts = {}) {
     const roles = D.BAND_ROLES[state.bandCount];
     const closeSet = new Set(
       state.sourceMode === 'photo' && state.lastAnalysis && state.lastAnalysis.ok
@@ -1275,8 +1555,8 @@
         <span class="chip-color-row">
           <span class="${swatch.cls}"${swatch.bg ? ` style="background:${swatch.bg}"` : ''}></span>
           <span class="chip-name">${color ? color.ja : colorId}</span>
-          <svg class="chip-chevron" viewBox="0 0 12 12" aria-hidden="true">
-            <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          <svg class="chip-chevron" viewBox="0 0 16 12" aria-hidden="true">
+            <path d="M2.5 3.4 C4.8 5.5, 6.5 7.4, 8 8.6 C9.5 7.4, 11.2 5.5, 13.5 3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </span>
         <span class="chip-meaning">${roleMeaningForColor(colorId, role)}</span>
@@ -1297,6 +1577,37 @@
       }
 
       bandChipsEl.appendChild(wrap);
+
+      if (animOpts.staggerChips) {
+        const restRot = idx % 2 === 0 ? '-0.45deg' : '0.35deg';
+        safeAnimate(
+          btn,
+          [
+            { opacity: 0, transform: `translateY(10px) scale(0.92) rotate(${restRot})` },
+            { opacity: 1, transform: `translateY(-2px) scale(1.03) rotate(${restRot})`, offset: 0.65 },
+            { opacity: 1, transform: `translateY(0) scale(1) rotate(${restRot})` },
+          ],
+          {
+            duration: 340,
+            delay: idx * 48,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'backwards',
+          }
+        );
+      } else if (animOpts.wiggleBandIndex === idx) {
+        const restRot = idx % 2 === 0 ? '-0.45deg' : '0.35deg';
+        safeAnimate(
+          btn,
+          [
+            { transform: `rotate(${restRot}) scale(1)` },
+            { transform: 'rotate(-3.2deg) scale(1.04)', offset: 0.28 },
+            { transform: 'rotate(2.6deg) scale(1.02)', offset: 0.58 },
+            { transform: 'rotate(-1.1deg) scale(1)', offset: 0.82 },
+            { transform: `rotate(${restRot}) scale(1)` },
+          ],
+          { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+      }
     });
   }
 
@@ -1340,6 +1651,7 @@
         <span class="${swatch.cls}"${swatch.bg ? ` style="background:${swatch.bg}"` : ''}></span>
         <span class="opt-name">${c.ja}</span>
         <span class="opt-val">${roleMeaningForColor(c.id, role)}</span>
+        <svg class="opt-sparkle" viewBox="0 0 36 36" aria-hidden="true"><use href="#doodle-sparkle-ink" /></svg>
       `;
 
       opt.addEventListener('click', (ev) => {
@@ -1388,6 +1700,14 @@
         }
       }
       menu.focus({ preventScroll: true });
+      safeAnimate(
+        menu,
+        [
+          { opacity: 0, transform: 'translateY(-6px) scale(0.96)' },
+          { opacity: 1, transform: 'translateY(0) scale(1)' },
+        ],
+        { duration: 170, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
       const activeOpt = menu.querySelector('.dropdown-option.focused');
       if (activeOpt) activeOpt.scrollIntoView({ block: 'nearest' });
     }
@@ -1458,7 +1778,7 @@
     }
     state.openDropdownIndex = -1;
     state.focusedOptionIndex = -1;
-    renderAll();
+    renderAll({ wiggleBandIndex: bandIdx });
 
     const btn = bandChipsEl.querySelector(`.band-chip-btn[data-band-index="${bandIdx}"]`);
     if (btn) btn.focus();
@@ -1519,7 +1839,41 @@
     const expanded = tipsToggleBtn.getAttribute('aria-expanded') === 'true';
     tipsToggleBtn.setAttribute('aria-expanded', String(!expanded));
     tipsPopover.hidden = expanded;
+    if (!expanded) {
+      safeAnimate(
+        tipsPopover,
+        [
+          { opacity: 0, transform: 'translateY(-8px) scale(0.98) rotate(-0.2deg)' },
+          { opacity: 1, transform: 'translateY(0) scale(1) rotate(-0.2deg)' },
+        ],
+        { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+    }
   });
+
+  if (idleJokeNextBtn) {
+    idleJokeNextBtn.addEventListener('click', () => {
+      showIdleJoke(currentJokeIdx + 1, true);
+      startJokeRotation();
+    });
+  }
+
+  if (resistorMascotBtn) {
+    resistorMascotBtn.addEventListener('click', () => {
+      safeAnimate(
+        resistorMascotBtn,
+        [
+          { transform: 'scale(1) rotate(0deg)' },
+          { transform: 'scale(1.08, 0.93) rotate(-3deg)', offset: 0.3 },
+          { transform: 'scale(0.96, 1.05) rotate(2.5deg)', offset: 0.65 },
+          { transform: 'scale(1) rotate(0deg)' },
+        ],
+        { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+      showIdleJoke(currentJokeIdx + 1, true);
+      startJokeRotation();
+    });
+  }
 
   cameraBtn.addEventListener('click', () => cameraInput.click());
   fileBtn.addEventListener('click', () => fileInput.click());
@@ -1617,7 +1971,16 @@
       drawCanvas();
     }
     state.openDropdownIndex = -1;
-    renderAll();
+    renderAll({ staggerChips: true });
+    safeAnimate(
+      resistorSvg,
+      [
+        { transform: 'scaleX(1)' },
+        { transform: 'scaleX(0.84) rotate(-1.5deg)', offset: 0.45 },
+        { transform: 'scaleX(1)' },
+      ],
+      { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
   });
 
   // Close open dropdown on outside click
@@ -1634,6 +1997,157 @@
     }
   });
 
+  // --- Page Intro (waits for Google Fonts with a short timeout so text never jumps) ---
+
+  function clearIntroVeil() {
+    if (window.__introTimer) {
+      clearTimeout(window.__introTimer);
+      window.__introTimer = 0;
+    }
+    if (window.__introSkipEarly) {
+      removeEventListener('pointerdown', window.__introSkipEarly, true);
+      removeEventListener('keydown', window.__introSkipEarly, true);
+      removeEventListener('touchstart', window.__introSkipEarly, true);
+      window.__introSkipEarly = null;
+    }
+    document.documentElement.classList.remove('intro');
+  }
+
+  function animateHeaderRule(duration = 480) {
+    if (!appHeader || prefersReducedMotion()) return;
+    const start = performance.now();
+    appHeader.style.setProperty('--header-rule-draw', '0');
+    const step = (now) => {
+      const t = clamp((now - start) / duration, 0, 1);
+      const eased = 1 - Math.pow(1 - t, 3);
+      appHeader.style.setProperty('--header-rule-draw', eased.toFixed(4));
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        appHeader.style.removeProperty('--header-rule-draw');
+      }
+    };
+    requestAnimationFrame(step);
+  }
+
+  function playIntro() {
+    if (prefersReducedMotion() || window.__introSkipped) {
+      clearIntroVeil();
+      return;
+    }
+
+    const waitFonts = (() => {
+      const fonts = document.fonts;
+      if (!fonts || typeof fonts.load !== 'function') return Promise.resolve();
+      const loads = [
+        fonts.load('400 28px "Yomogi"', '抵抗カラーコード読み取り'),
+        fonts.load('500 15px "Zen Kaku Gothic New"', '写真から線をなぞって推定手動入力にも対応'),
+        fonts.load('700 32px "Quicksand"', '1kΩ±5%E24E96'),
+      ];
+      if (fonts.ready && typeof fonts.ready.then === 'function') {
+        loads.push(fonts.ready);
+      }
+      return Promise.race([
+        Promise.allSettled(loads),
+        new Promise((resolve) => setTimeout(resolve, 700)),
+      ]);
+    })();
+
+    waitFonts.then(() => {
+      if (prefersReducedMotion() || window.__introSkipped) {
+        clearIntroVeil();
+        return;
+      }
+      clearIntroVeil();
+
+      // 1. Wavy header rule draws left -> right
+      animateHeaderRule(500);
+
+      // 2. Header resistor doodle, title & actions settle gently
+      safeAnimate(
+        headerDoodle,
+        [
+          { opacity: 0, transform: 'translateY(8px) scale(0.86) rotate(-10deg)' },
+          { opacity: 1, transform: 'translateY(0) scale(1) rotate(-3deg)' },
+        ],
+        { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+      );
+
+      safeAnimate(
+        headerTitleWrap,
+        [
+          { opacity: 0, transform: 'translateY(8px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ],
+        { duration: 380, delay: 40, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+      );
+
+      safeAnimate(
+        headerActions,
+        [
+          { opacity: 0, transform: 'translateY(8px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ],
+        { duration: 380, delay: 110, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+      );
+
+      // 3. Leaf-green crayon title underline draws in
+      drawStrokePath(titleUnderlinePath, 540, 140);
+
+      // 4. Title sparkle twinkles once
+      safeAnimate(
+        titleSparkle,
+        [
+          { opacity: 0, transform: 'translateY(-2px) scale(0.45) rotate(-18deg)' },
+          { opacity: 1, transform: 'translateY(-2px) scale(1.18) rotate(8deg)', offset: 0.6 },
+          { opacity: 1, transform: 'translateY(-2px) scale(1) rotate(0deg)' },
+        ],
+        { duration: 460, delay: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+      );
+
+      // 5. Cards settle in with a small staggered rise + tilt
+      safeAnimate(
+        photoCardEl,
+        [
+          { opacity: 0, transform: 'translateY(16px) rotate(-1.1deg)' },
+          { opacity: 1, transform: 'translateY(0) rotate(-0.35deg)' },
+        ],
+        { duration: 480, delay: 140, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+      );
+
+      safeAnimate(
+        resultCardEl,
+        [
+          { opacity: 0, transform: 'translateY(18px) rotate(0.95deg)' },
+          { opacity: 1, transform: 'translateY(0) rotate(0.25deg)' },
+        ],
+        { duration: 500, delay: 230, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+      );
+
+      // 6. Scribble circle draws around the initial resistance value
+      drawStrokePath(scribbleCirclePath, 560, 360);
+    });
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopJokeRotation();
+    else startJokeRotation();
+  });
+
+  if (typeof reducedMotionQuery.addEventListener === 'function') {
+    reducedMotionQuery.addEventListener('change', () => {
+      if (prefersReducedMotion()) {
+        stopJokeRotation();
+        clearIntroVeil();
+      } else {
+        startJokeRotation();
+      }
+    });
+  }
+
   // Initial render (manual mode ready immediately)
+  showIdleJoke(0, false);
   renderAll();
+  playIntro();
+  startJokeRotation();
 })();
