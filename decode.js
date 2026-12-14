@@ -572,6 +572,7 @@
     if (!Array.isArray(bandColors) || ![4, 5, 6].includes(bandColors.length)) {
       return {
         valid: false,
+        errorCode: 'invalidBandCount',
         error: '帯の本数は4本・5本・6本のいずれかにしてください。',
       };
     }
@@ -580,10 +581,12 @@
     const roles = BAND_ROLES[count];
     const entries = bandColors.map((id) => COLOR_MAP[id] || null);
     const warnings = [];
+    const warningItems = [];
 
     if (entries.some((e) => !e)) {
       return {
         valid: false,
+        errorCode: 'unknownColor',
         error: '不明な色が含まれています。',
       };
     }
@@ -597,6 +600,8 @@
           valid: false,
           bandCount: count,
           roles,
+          errorCode: 'invalidDigitColor',
+          errorParams: { role: roles[i], color: c.id },
           error: `${ROLE_LABELS_JA[roles[i]]}に「${c.ja}」は指定できません。`,
         };
       }
@@ -605,6 +610,7 @@
 
     if (entries[0].digit === 0 && digits > 0) {
       warnings.push('第1帯が黒（0）になっています。向きが逆の可能性があります。');
+      warningItems.push({ code: 'leadingBlack', params: {} });
     }
 
     const multEntry = entries[digitCount];
@@ -613,6 +619,8 @@
         valid: false,
         bandCount: count,
         roles,
+        errorCode: 'invalidMultiplierColor',
+        errorParams: { color: multEntry.id },
         error: `乗数帯に「${multEntry.ja}」は指定できません。`,
       };
     }
@@ -623,6 +631,7 @@
     const tolerance = tolEntry.tolerance;
     if (tolerance === null) {
       warnings.push(`許容差帯の「${tolEntry.ja}」は標準の許容差色ではありません。`);
+      warningItems.push({ code: 'nonstandardTolerance', params: { color: tolEntry.id } });
     }
 
     let tempco = null;
@@ -631,6 +640,7 @@
       tempco = tcEntry.tempco;
       if (tempco === null) {
         warnings.push(`温度係数帯の「${tcEntry.ja}」は標準の温度係数色ではありません。`);
+        warningItems.push({ code: 'nonstandardTempco', params: { color: tcEntry.id } });
       }
     }
 
@@ -651,6 +661,7 @@
       e24,
       e96,
       warnings,
+      warningItems,
     };
   }
 
@@ -1071,6 +1082,7 @@
     if (!Array.isArray(rawSamples) || rawSamples.length < 20) {
       return {
         ok: false,
+        errorCode: 'lineTooShort',
         error: '線が短すぎます。抵抗の端から端まで長めになぞってください。',
       };
     }
